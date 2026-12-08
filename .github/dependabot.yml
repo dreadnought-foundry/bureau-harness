@@ -12,12 +12,15 @@
 #   Dependabot PR to consume each run. Dependabot's `ignore` has no
 #   "all except" form, so a "*" major ignore would also cover pytest and stop
 #   it being refiled. DRE-2064's walk-down cannot arise while pytest is the
-#   one constrained dependency.
+#   one constrained dependency. The narrow forms are just as fatal: do NOT
+#   reject this major with a per-dependency ignore (DRE-2118) or hold the pin
+#   with a pytest rule and no update-types (DRE-4336). The test below refuses
+#   all three.
 #
 # The fleet reader: agent-bureau's scripts/dependabot_shape.py checks every
 # repo in its config/repo-map.json against all three legs. bureau-harness is
-# not in that roster (it is not a dispatch target), so the reader does not
-# read this file today. If it ever is added, this file reads as DRIFT there,
+# outside that roster by design (DRE-4577), so the reader does not read this
+# file today. If it ever is added, this file reads as DRIFT there,
 # and that is this exception, not a fault to fix by adding the ignore.
 #
 # What holds the fixture PR open is the `harness-fixture` label and the
