@@ -1,24 +1,35 @@
 # Dependabot for the integration-harness sandbox (DRE-4829).
 #
-# House shape (DRE-2064, agent-bureau's .github/dependabot.yml): monthly, one
-# minor/patch group per ecosystem and directory, and semver-major ignored for
-# "*". This file takes the first two and DIVERGES ON PURPOSE from the third:
+# House shape (DRE-2064, DRE-3829; agent-bureau's .github/dependabot.yml):
+# monthly, one minor/patch group per ecosystem and directory, and semver-major
+# ignored for "*". This file takes the first two and DIVERGES ON PURPOSE from
+# the third:
 #
-#   NO semver-major ignore here. The only pinned dependency is pytest==7.0.0
-#   in pyproject.toml, kept major-stale on purpose: it is the fixture for
-#   bureau-pipeline's `dependabot_flow` harness scenario
+#   NO semver-major ignore here. The only version-constrained dependency is
+#   pytest==7.0.0 in pyproject.toml, kept major-stale on purpose: it is the
+#   fixture for bureau-pipeline's `dependabot_flow` harness scenario
 #   (scripts/harness/scenarios/dependabot_flow.py), which needs one genuine
-#   Dependabot PR open at all times, parked by the merge gate as a major.
-#   Dependabot's `ignore` has no "all except" form, so a "*" major ignore
-#   would also cover pytest, stop the fixture being refiled, and can close
-#   it; a failing harness proof stops `stable` advancing for the whole fleet.
-#   DRE-2064's walk-down problem cannot arise here: there is one pinned
-#   dependency and its major PR is meant to stay open.
+#   Dependabot PR to consume each run. Dependabot's `ignore` has no
+#   "all except" form, so a "*" major ignore would also cover pytest and stop
+#   it being refiled. DRE-2064's walk-down cannot arise while pytest is the
+#   one constrained dependency.
 #
-# Never close the open pytest Dependabot PR: it IS the fixture. If it is
-# closed by mistake, `@dependabot recreate` on it restores it.
+# The fleet reader: agent-bureau's scripts/dependabot_shape.py checks every
+# repo in its config/repo-map.json against all three legs. bureau-harness is
+# not in that roster (it is not a dispatch target), so the reader does not
+# read this file today. If it ever is added, this file reads as DRIFT there,
+# and that is this exception, not a fault to fix by adding the ignore.
 #
-# Stable-only is Dependabot's default; no config is added for it.
+# What holds the fixture PR open is the `harness-fixture` label and the
+# do-not-close banner that dependabot_flow's setup puts on it. If it is closed
+# anyway, the next run's setup reopens the closed labeled fixture on its own
+# (DRE-7957). `@dependabot recreate` is only the fallback, for a fixture that
+# was merged or lost its label; Dependabot's own schedule refiles it too, but
+# monthly now, so that wait can be up to a month.
+#
+# tests/test_dependabot_shape.py pins this shape, this reason, and the one
+# constrained dependency. Stable-only is Dependabot's default; no config is
+# added for it.
 version: 2
 updates:
   - package-ecosystem: "pip"
