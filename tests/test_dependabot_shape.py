@@ -14,6 +14,10 @@ divergence cannot rest on a comment alone. These tests hold the file at its
 shape, hold the reason beside it, and hold the one fact that makes the
 divergence safe (one constrained dependency), so any of them moves only by a
 change that fails here first.
+
+The pin's VALUE matters too: it must stay behind pytest's newest major, or
+Dependabot has nothing to propose. That needs the network, so it is not
+asserted here; dependabot_flow's setup fails loudly if the fixture was merged.
 """
 
 import re
@@ -79,16 +83,25 @@ def test_routine_bumps_ride_one_minor_patch_group():
     )
 
 
-def test_no_ignore_rule_hides_majors_for_every_dependency():
+#: The names an ignore rule can reach the fixture by: every dependency, or
+#: pytest itself.
+FIXTURE_REACHABLE = frozenset({"*", "pytest"})
+
+
+def test_no_ignore_rule_can_stop_the_pytest_major_being_refiled():
+    # Both the broad form ("*" with semver-major) and the narrow forms the
+    # fleet's own playbook teaches: a per-dependency rejection of the major
+    # (DRE-2118) and a hold with no update-types at all (DRE-4336), which
+    # means every update type.
     for rule in pip_entry().get("ignore") or []:
-        assert not (
-            rule.get("dependency-name") == "*"
-            and MAJOR in (rule.get("update-types") or [])
-        ), (
-            'an ignore rule for "*" covering semver-major also covers '
-            "pytest==7.0.0, the dependabot_flow fixture: Dependabot stops "
-            "refiling it and the harness proof that advances `stable` for the "
-            "whole fleet fails at setup"
+        name = str(rule.get("dependency-name") or "").strip().lower()
+        types = rule.get("update-types") or []
+        assert not (name in FIXTURE_REACHABLE and (not types or MAJOR in types)), (
+            f"ignore rule {rule!r} stops Dependabot refiling pytest's major. "
+            "pytest==7.0.0 IS the dependabot_flow fixture: with no refile "
+            "route the harness proof that advances `stable` for the whole "
+            "fleet fails at setup. Rejecting this major per dependency "
+            "(DRE-2118) or holding the pin (DRE-4336) must not happen here"
         )
 
 
@@ -100,6 +113,11 @@ def test_the_divergence_is_explained_where_it_is_made():
     assert "dependabot_flow" in text and "fixture" in text, (
         "the header must say the major stays open because it is the "
         "dependabot_flow harness fixture"
+    )
+    assert "dre-2118" in text and "dre-4336" in text, (
+        "the header must say the narrow forms are refused too — rejecting "
+        "the pytest major per dependency (DRE-2118) or holding the pin "
+        "(DRE-4336) — or the playbook's own advice reads as allowed here"
     )
     assert "scripts/dependabot_shape" in text, (
         "the header must name agent-bureau's scripts/dependabot_shape.py, the "
@@ -126,11 +144,16 @@ CONSTRAINED = re.compile(r"^\s*([A-Za-z0-9_.\-]+)\s*(\[[^\]]*\])?\s*(==|>=|<=|~=
 
 
 def declared_dependencies() -> list[str]:
-    """Every dependency string pyproject.toml declares, runtime and extras."""
-    project = tomllib.loads(PYPROJECT.read_text()).get("project", {})
+    """Every dependency string pyproject.toml declares: runtime, extras, and
+    PEP 735 dependency groups (a group may include another by table, which
+    names no version, so only strings are kept)."""
+    doc = tomllib.loads(PYPROJECT.read_text())
+    project = doc.get("project", {})
     found = list(project.get("dependencies") or [])
     for extra in (project.get("optional-dependencies") or {}).values():
         found.extend(extra)
+    for group in (doc.get("dependency-groups") or {}).values():
+        found.extend(spec for spec in group if isinstance(spec, str))
     return found
 
 
